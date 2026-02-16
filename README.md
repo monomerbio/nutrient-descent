@@ -75,11 +75,17 @@ All 96 wells are randomly scattered across the plate (no spatial bias). Each rou
 
 Results data will be added as rounds complete.
 
+### Data Isolation
+
+Each algorithm only sees its own history plus the shared Round 0 baseline. Optuna never sees ART's proposals or results, and vice versa. This ensures a fair comparison — both start from the same data but explore independently.
+
+### Controls
+
+6 wells per plate contain pure Novel Media (180 uL) as positive controls, randomly scattered among the experimental wells.
+
 ## Open Questions
 
-- [ ] Data sharing between algorithms: do both see all previous data (including the other's samples), or only their own history + Round 0?
 - [ ] Number of iterative rounds
-- [ ] Positive control composition (pure Novel Media? best-so-far?)
 
 ## Documentation
 
