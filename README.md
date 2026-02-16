@@ -4,49 +4,26 @@ Autonomous media optimization for *Vibrio natriegens* using robotic liquid handl
 
 This project runs on [Monomer Bio's](https://monomerbio.com) Levi Montalcini workcell — a fully automated cell culture platform with a Kawasaki robot arm, Opentrons Flex liquid handler, Liconic incubators, and a Tecan plate reader.
 
-## What is this?
+## Experiment: ART vs Optuna Benchmark
 
-We're teaching a robot to find the optimal growth medium for *V. natriegens* by systematically exploring a 14-dimensional reagent space. Each "round" the system:
-
-1. **Prepares** custom media compositions on a 96-well plate via robotic liquid handling
-2. **Seeds** each well with *V. natriegens* culture
-3. **Monitors** OD600 absorbance every 5 minutes for hours, capturing full growth curves
-4. **Optimizes** — an algorithm analyzes the results and proposes the next set of compositions
-
-The entire cycle runs autonomously on the workcell.
-
-## Case Studies
-
-### CS2: ART vs Optuna Benchmark
-
-Comparing two optimization algorithms head-to-head on identical training data:
+Comparing two optimization algorithms head-to-head on identical training data for *V. natriegens* growth media optimization:
 
 - **[ART](https://github.com/gilt/art)** (Adaptive Resonance Theory) — a neural-network-based approach
 - **[Optuna](https://optuna.org/)** — a Bayesian optimization framework
 
-**Round 0 (Baseline):** 32 Latin Hypercube Sampled compositions (31 exploration + 1 pure Novel Media control) x 3 replicates = 96 wells. This shared training dataset seeds both algorithms before they diverge in subsequent rounds.
+### Round 0 (Baseline)
 
-**Reagent space:** 14 components including Novel Bio (proprietary base), Tryptone, Yeast Extract, Glycerol, Glucose, NaCl, MgSO4, KCl, (NH4)2SO4, K2HPO4, KH2PO4, MOPS, CaCl2, and Trace Metals. Each well receives 180 uL of reagent mixture + 20 uL seed culture = 200 uL total.
+32 Latin Hypercube Sampled compositions (31 exploration + 1 pure Novel Media control) x 3 replicates = 96 wells. This shared training dataset seeds both algorithms before they diverge in subsequent rounds.
 
-### Gradient Descent Media Optimization
+**Workflow (4 phases, ~12 hours):**
+1. **Compound plate generation** — 900 robotic liquid transfers from 14 reagent stock wells to 96 destination wells (~4 hours)
+2. **Seed plate absorbance** — OD600 baseline of *V. natriegens* culture before seeding
+3. **Seed compound plate** — 20 uL culture from seed plate column 2 to all 96 wells
+4. **OD600 monitoring** — absorbance readings every 5 minutes for 8 hours (96 readings per well)
 
-An iterative on-plate gradient descent approach:
+### Reagent Space
 
-- 8 rounds on a single 96-well plate (columns 2-9)
-- Column 1 carries seed culture wells (A1 for round 1, B1 for round 2, ...)
-- Each round: 4 reagents varied around current best, 8 wells per column (1 control + 7 perturbations)
-- 1.5-hour OD600 monitoring per round (18 readings at 5-min intervals)
-- ~13 hours total for a complete 8-round optimization
-
-## Data
-
-| File | Description |
-|------|-------------|
-| [`data/benchmark_samples.csv`](data/benchmark_samples.csv) | 32 LHS-sampled compositions for CS2 baseline (volumes in uL) |
-| [`data/benchmark_well_map.json`](data/benchmark_well_map.json) | Sample ID -> well positions (3 replicates each, randomized) |
-| [`data/benchmark_transfer_array.json`](data/benchmark_transfer_array.json) | 900 liquid transfers: `[source_well, dest_well, volume_uL]` |
-
-### Reagent Stock Plate Layout (24-well)
+14 components, each well receives 180 uL reagent mixture + 20 uL seed culture = 200 uL total.
 
 | Well | Reagent | Stock Concentration |
 |------|---------|-------------------|
@@ -65,20 +42,38 @@ An iterative on-plate gradient descent approach:
 | A4 | Trace_Metals | 1000x |
 | B4 | Tryptone | 100 mg/mL |
 
+### Sampling Strategy
+
+Compositions were generated via Latin Hypercube Sampling across the 14-dimensional reagent space with the following constraints:
+- All volumes are integers (uL)
+- Minimum volume per reagent: 10 uL (if included)
+- Total reagent volume per well: 180 uL
+- Wells are randomized across the plate (3 replicates per sample, non-adjacent)
+
+## Data
+
+| File | Description |
+|------|-------------|
+| [`data/benchmark_samples.csv`](data/benchmark_samples.csv) | 32 LHS-sampled compositions (volumes in uL per reagent) |
+| [`data/benchmark_well_map.json`](data/benchmark_well_map.json) | Sample ID to well positions (3 replicates each, randomized) |
+| [`data/benchmark_transfer_array.json`](data/benchmark_transfer_array.json) | 900 liquid transfers: `[source_well, dest_well, volume_uL]` |
+
 ## Documentation
 
-- [Experiment Design (Notion)](https://www.notion.so/3028d59ea9ff81a29a3ce4ecfb3a426f) — full experimental design, plate layouts, algorithm details
+- [Experiment Design (Notion)](https://www.notion.so/3028d59ea9ff81a29a3ce4ecfb3a426f)
 
 ## Platform
 
 Built on [Monomer Desktop](https://monomerbio.com), which orchestrates:
 
-- **Kawasaki KX-2** robot arm for plate transport
-- **Opentrons Flex** single-channel liquid handler (P50/P200/P1000)
-- **Liconic STX220** culture incubator (10 shelves)
-- **Liconic STX110** reagent storage (5 shelves, temp-controlled)
-- **Liconic LPX220** plate handler
-- **Tecan Infinite** plate reader (OD600 absorbance)
+| Instrument | Role |
+|-----------|------|
+| Kawasaki KX-2 | Robot arm for plate transport |
+| Opentrons Flex | Single-channel liquid handler (P50/P200/P1000) |
+| Liconic STX220 | Culture incubator (10 shelves) |
+| Liconic STX110 | Reagent storage (5 shelves, temp-controlled) |
+| Liconic LPX220 | Plate handler / tip storage |
+| Tecan Infinite | Plate reader (OD600 absorbance) |
 
 Workflows are defined as Python DAGs with time constraints between routines. The scheduler resolves dependencies and coordinates all instruments automatically.
 
