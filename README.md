@@ -1,29 +1,43 @@
 # Nutrient Descent
 
-Autonomous media optimization for *Vibrio natriegens* using robotic liquid handling and iterative optimization algorithms.
+Autonomous media optimization for *Vibrio natriegens* on a robotic workcell, comparing two optimization algorithms head-to-head.
 
-This project runs on [Monomer Bio's](https://monomerbio.com) Levi Montalcini workcell — a fully automated cell culture platform with a Kawasaki robot arm, Opentrons Flex liquid handler, Liconic incubators, and a Tecan plate reader.
+This experiment runs on [Monomer Bio's](https://monomerbio.com) Levi Montalcini workcell — a fully automated cell culture platform with a Kawasaki robot arm, Opentrons Flex liquid handler, Liconic incubators, and a Tecan plate reader.
 
-## Experiment: ART vs Optuna Benchmark
+## Experiment Overview
 
-Comparing two optimization algorithms head-to-head on identical training data for *V. natriegens* growth media optimization:
+We're comparing **[Optuna](https://optuna.org/)** (Bayesian optimization) against **ART** (Adaptive Resonance Theory) for optimizing *V. natriegens* growth media across a 14-dimensional reagent space.
 
-- **[ART](https://github.com/gilt/art)** (Adaptive Resonance Theory) — a neural-network-based approach
-- **[Optuna](https://optuna.org/)** — a Bayesian optimization framework
+Both algorithms start from the same shared training data (Round 0), then independently propose new compositions each round. The robot prepares everything, seeds with bacteria, and monitors growth — no human in the loop.
 
-### Round 0 (Baseline)
+### How It Works
 
-32 Latin Hypercube Sampled compositions (31 exploration + 1 pure Novel Media control) x 3 replicates = 96 wells. This shared training dataset seeds both algorithms before they diverge in subsequent rounds.
+**Round 0 — Shared Baseline:**
+32 Latin Hypercube Sampled compositions (31 exploration + 1 Novel Media control) x 3 replicates = 96 wells. Both algorithms train on this identical dataset.
 
-**Workflow (4 phases, ~12 hours):**
-1. **Compound plate generation** — 900 robotic liquid transfers from 14 reagent stock wells to 96 destination wells (~4 hours)
-2. **Seed plate absorbance** — OD600 baseline of *V. natriegens* culture before seeding
-3. **Seed compound plate** — 20 uL culture from seed plate column 2 to all 96 wells
-4. **OD600 monitoring** — absorbance readings every 5 minutes for 8 hours (96 readings per well)
+**Round 1+ — Head-to-Head:**
+Each round, a fresh 96-well plate is prepared:
+
+| Source | Samples | Replicates | Wells |
+|--------|---------|------------|-------|
+| Optuna proposals | 15 | x3 | 45 |
+| ART proposals | 15 | x3 | 45 |
+| Positive controls | 6 | x1 | 6 |
+| **Total** | | | **96** |
+
+All 96 wells are randomly scattered across the plate (no spatial bias). Each round:
+1. Algorithms propose 15 compositions each based on prior data
+2. Robot prepares the compound plate from reagent stocks
+3. Robot seeds all wells with *V. natriegens*
+4. Plate reader monitors OD600 every 5 minutes for hours
+
+### Objective
+
+**Maximize delta OD600** — the change in absorbance over the monitoring period, reflecting growth rate. Raw OD600 isn't a reliable objective because different media components can affect baseline absorbance independent of cell growth.
 
 ### Reagent Space
 
-14 components, each well receives 180 uL reagent mixture + 20 uL seed culture = 200 uL total.
+14 components on a 24-well stock plate. Each well receives 180 uL reagent mixture + 20 uL seed culture = 200 uL total.
 
 | Well | Reagent | Stock Concentration |
 |------|---------|-------------------|
@@ -42,21 +56,30 @@ Comparing two optimization algorithms head-to-head on identical training data fo
 | A4 | Trace_Metals | 1000x |
 | B4 | Tryptone | 100 mg/mL |
 
-### Sampling Strategy
+### Sampling Constraints
 
-Compositions were generated via Latin Hypercube Sampling across the 14-dimensional reagent space with the following constraints:
 - All volumes are integers (uL)
 - Minimum volume per reagent: 10 uL (if included)
 - Total reagent volume per well: 180 uL
-- Wells are randomized across the plate (3 replicates per sample, non-adjacent)
+- Wells randomized across plate (replicates non-adjacent)
 
 ## Data
 
+### Round 0 (Baseline)
+
 | File | Description |
 |------|-------------|
-| [`data/benchmark_samples.csv`](data/benchmark_samples.csv) | 32 LHS-sampled compositions (volumes in uL per reagent) |
-| [`data/benchmark_well_map.json`](data/benchmark_well_map.json) | Sample ID to well positions (3 replicates each, randomized) |
-| [`data/benchmark_transfer_array.json`](data/benchmark_transfer_array.json) | 900 liquid transfers: `[source_well, dest_well, volume_uL]` |
+| [`data/round0/samples.csv`](data/round0/samples.csv) | 32 LHS-sampled compositions (volumes in uL per reagent) |
+| [`data/round0/well_map.json`](data/round0/well_map.json) | Sample ID to well positions (3 replicates each, randomized) |
+| [`data/round0/transfer_array.json`](data/round0/transfer_array.json) | 900 liquid transfers: `[source_well, dest_well, volume_uL]` |
+
+Results data will be added as rounds complete.
+
+## Open Questions
+
+- [ ] Data sharing between algorithms: do both see all previous data (including the other's samples), or only their own history + Round 0?
+- [ ] Number of iterative rounds
+- [ ] Positive control composition (pure Novel Media? best-so-far?)
 
 ## Documentation
 
